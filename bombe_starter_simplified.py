@@ -125,7 +125,46 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     #   * for every contact x=0..25, calculate rotor-only transformation
     #     R_i(x) using forward rotor trip, reflector, backward rotor trip
     # Return a list of length last_index+1, each a tuple of 26 indices.
-    raise NotImplementedError('TODO 4: _core_tables')
+    if not isinstance(order, (tuple, list)) or len(order) != 3 or len(set(order)) != 3:
+        raise ValueError("Order must specify three distinct rotor names")
+    if not isinstance(positions, str) or len(positions) != 3:
+        raise ValueError("Starting windows must be three letters")
+    if not isinstance(last_index, int) or isinstance(last_index, bool) or last_index < 0:
+        raise ValueError("last_index must be a non-negative integer")
+
+    rotors = []
+    for name, letter in zip(order, positions.upper()):
+        if name not in ROTOR_SPECS:
+            raise ValueError(f"Unknown rotor: {name}")
+        wiring, notch = ROTOR_SPECS[name]
+        rotors.append(Rotor(name, wiring, notch, position=letter))
+
+    left, middle, right = rotors
+    reflector = Reflector(REFLECTOR_B)
+    tables: list[tuple[int, ...]] = []
+
+    for _ in range(last_index + 1):
+        mid_at_notch = middle.at_notch
+        right_at_notch = right.at_notch
+        if mid_at_notch:
+            left.advance()
+        if mid_at_notch or right_at_notch:
+            middle.advance()
+        right.advance()
+
+        table = []
+        for x in range(26):
+            sig = right.forward(x)
+            sig = middle.forward(sig)
+            sig = left.forward(sig)
+            sig = reflector.reflect(sig)
+            sig = left.backward(sig)
+            sig = middle.backward(sig)
+            sig = right.backward(sig)
+            table.append(sig)
+        tables.append(tuple(table))
+
+    return tables
 
 
 def _assign(mapping: dict[str, str], a: str, b: str) -> bool:
