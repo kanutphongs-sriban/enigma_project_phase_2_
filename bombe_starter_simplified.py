@@ -275,7 +275,58 @@ class BombeSimulator:
         # ValueError. Reject > max_pairs nontrivial swaps.
         # Return partial mapping, pair list, fixed letters, and counts of
         # checked / unresolved menu edges (see instructor specification).
-        raise NotImplementedError('TODO 5: BombeSimulator.propagate')
+        if not isinstance(test_letter, str) or not isinstance(guessed_partner, str):
+            raise ValueError("Test letter and guessed partner must be strings")
+        t_letter = test_letter.upper()
+        g_partner = guessed_partner.upper()
+        if t_letter not in ALPHABET or len(t_letter) != 1 or g_partner not in ALPHABET or len(g_partner) != 1:
+            raise ValueError("Expected single uppercase letters A-Z")
+        if t_letter not in menu.degrees():
+            raise ValueError("Test letter must appear in the crib menu")
+
+        last_index = max(idx for idx, _, _ in menu.edges)
+        tables = _core_tables(order, positions, last_index)
+
+        mapping: dict[str, str] = {}
+        _assign(mapping, t_letter, g_partner)
+        if _pair_count(mapping) > max_pairs:
+            raise ValueError("Exceeded maximum plugboard pairs")
+
+        changed = True
+        while changed:
+            changed = False
+            for idx, plain_letter, cipher_letter in menu.edges:
+                core = tables[idx]
+                if plain_letter in mapping:
+                    deduced_cipher = ALPHABET[core[ord(mapping[plain_letter]) - ord('A')]]
+                    if _assign(mapping, cipher_letter, deduced_cipher):
+                        changed = True
+                if cipher_letter in mapping:
+                    deduced_plain = ALPHABET[core[ord(mapping[cipher_letter]) - ord('A')]]
+                    if _assign(mapping, plain_letter, deduced_plain):
+                        changed = True
+                if _pair_count(mapping) > max_pairs:
+                    raise ValueError("Exceeded maximum plugboard pairs")
+
+        checked_edges = sum(
+            1 for _, plain_letter, cipher_letter in menu.edges
+            if plain_letter in mapping and cipher_letter in mapping
+        )
+        unresolved_edges = len(menu.edges) - checked_edges
+        pairs = tuple(sorted(f'{a}{b}' for a, b in mapping.items() if a < b))
+        fixed = tuple(sorted(a for a, b in mapping.items() if a == b))
+
+        return {
+            'order': tuple(order),
+            'positions': positions.upper(),
+            'test_letter': t_letter,
+            'guessed_partner': g_partner,
+            'mapping': {k: mapping[k] for k in sorted(mapping)},
+            'pairs': pairs,
+            'fixed': fixed,
+            'checked_edges': checked_edges,
+            'unresolved_edges': unresolved_edges,
+        }
 
     def run_menu(self, menu: CribMenu, order: tuple[str, str, str],
                  positions_to_try, test_letter: str | None = None,
