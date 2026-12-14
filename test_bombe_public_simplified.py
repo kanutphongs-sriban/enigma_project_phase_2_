@@ -13,7 +13,7 @@ from bombe_starter_simplified import (
     normalize, crib_alignments, CribMenu, BombeSimulator,
     CandidateChecker, _core_tables,
 )
-from enigma_starter_simplified import make_machine
+from enigma import make_machine
 
 # Independent public-test fixture. These are NOT the two graded intercepts.
 PUBLIC_PLAINTEXT = 'CRYPTOGRAPHYANDCODING'
