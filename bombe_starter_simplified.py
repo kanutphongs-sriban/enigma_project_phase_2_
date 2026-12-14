@@ -184,7 +184,38 @@ class BombeSimulator:
         # Decrypt from index 0, since stepping before the crib still matters.
         # Return ALL matches as (order_tuple, windows, offset), in exploration
         # order, not just the first match.
-        raise NotImplementedError('TODO 3: search_no_plugboard')
+        allowed_orders = (
+            list(permutations(ROTOR_SPECS.keys(), 3))
+            if orders is None
+            else [tuple(o) for o in orders]
+        )
+        candidate_positions = (
+            [''.join(p) for p in product(ALPHABET, repeat=3)]
+            if positions is None
+            else [p.upper() for p in positions]
+        )
+        valid_alignments = self.alignments()
+        if offsets is None:
+            candidate_offsets = valid_alignments
+        else:
+            valid_set = set(valid_alignments)
+            candidate_offsets = [off for off in offsets if off in valid_set]
+
+        if not candidate_offsets:
+            return []
+
+        max_end = max(candidate_offsets) + len(self._crib)
+        crib_len = len(self._crib)
+        matches: list[tuple[tuple[str, str, str], str, int]] = []
+
+        for order in allowed_orders:
+            for win in candidate_positions:
+                machine = make_machine(positions=win, order=order, pairs=())
+                decoded_prefix = machine.process_text(self._ciphertext[:max_end])
+                for offset in candidate_offsets:
+                    if decoded_prefix[offset:offset + crib_len] == self._crib:
+                        matches.append((order, win, offset))
+        return matches
 
     def propagate(self, menu: CribMenu, order: tuple[str, str, str], positions: str,
                   test_letter: str, guessed_partner: str, max_pairs: int = 10) -> dict:
